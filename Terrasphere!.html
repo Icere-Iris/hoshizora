@@ -1,0 +1,1758 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Terrasphere - Boss Rush</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: 픽셀 스타일 폰트 -->
+    <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Noto+Sans+KR:wght@400;700;900&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Noto Sans KR', sans-serif;
+            background-color: #080711;
+            color: #ffffff;
+            margin: 0;
+            padding: 0;
+            overflow: hidden;
+            user-select: none;
+        }
+
+        .pixel-font {
+            font-family: 'Press Start 2P', cursive;
+        }
+
+        /* 레트로 네온 효과 */
+        .glow-text-red {
+            text-shadow: 0 0 10px #ff3300, 0 0 20px #ff6600, 0 0 30px #ff9900;
+        }
+
+        .glow-text-cyan {
+            text-shadow: 0 0 10px #05d9e8, 0 0 20px #05d9e8;
+        }
+
+        /* CRT 화면 스캔라인 효과 */
+        .scanlines {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            background: linear-gradient(
+                rgba(18, 16, 16, 0) 50%, 
+                rgba(0, 0, 0, 0.3) 50%
+            );
+            background-size: 100% 4px;
+            z-index: 40;
+        }
+
+        @keyframes pulse-fast {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.3; }
+        }
+
+        .blink {
+            animation: pulse-fast 1.2s infinite;
+        }
+
+        .btn-neon {
+            background: linear-gradient(135deg, #ff4500 0%, #ff8c00 100%);
+            box-shadow: 0 0 15px rgba(255, 69, 0, 0.6), inset 0 0 10px rgba(255, 255, 255, 0.4);
+            transition: all 0.2s ease;
+        }
+
+        .btn-neon:hover {
+            transform: scale(1.05);
+            box-shadow: 0 0 25px rgba(255, 69, 0, 0.9), inset 0 0 15px rgba(255, 255, 255, 0.6);
+        }
+
+        .btn-neon:active {
+            transform: scale(0.98);
+        }
+
+        .btn-blue {
+            background: linear-gradient(135deg, #0284c7 0%, #06b6d4 100%);
+            box-shadow: 0 0 15px rgba(2, 132, 199, 0.6), inset 0 0 10px rgba(255, 255, 255, 0.4);
+            transition: all 0.2s ease;
+        }
+
+        .btn-blue:hover {
+            transform: scale(1.05);
+            box-shadow: 0 0 25px rgba(6, 182, 212, 0.9), inset 0 0 15px rgba(255, 255, 255, 0.6);
+        }
+
+        .modal-bg {
+            background: rgba(8, 7, 17, 0.88);
+            backdrop-filter: blur(8px);
+        }
+    </style>
+</head>
+<body class="w-screen h-screen flex items-center justify-center relative overflow-hidden">
+
+    <!-- CRT 스캔라인 레이어 -->
+    <div class="scanlines"></div>
+
+    <!-- 메인 게임 및 애니메이션 캔버스 -->
+    <canvas id="gameCanvas" class="absolute inset-0 w-full h-full z-0"></canvas>
+
+    <!-- UI Overlay: 타이틀 및 스테이지 선택 시작 화면 -->
+    <div id="mainMenu" class="relative z-10 flex flex-col items-center justify-between h-full py-8 px-4 max-w-4xl w-full text-center">
+        
+        <!-- 게임 타이틀 -->
+        <div class="mt-4">
+            <div class="inline-block bg-amber-900/40 text-amber-400 border border-amber-500/50 px-4 py-1 rounded-full text-xs md:text-sm font-bold tracking-widest uppercase mb-3 animate-bounce">
+                ★ 2D Action Boss Rush ★
+            </div>
+            <h1 class="pixel-font text-4xl sm:text-6xl md:text-7xl font-extrabold text-transparent bg-clip-text bg-gradient-to-r from-red-500 via-orange-400 to-cyan-400 glow-text-red tracking-wider mb-2">
+                TERRASPHERE
+            </h1>
+        </div>
+
+        <!-- 스테이지 셀렉터 (Stage Selector) -->
+        <div class="flex items-center justify-center gap-4 my-2">
+            <button id="prevStageBtn" class="bg-slate-800 hover:bg-slate-700 text-white font-bold p-3 rounded-full border border-slate-600 transition cursor-pointer">
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"></path></svg>
+            </button>
+            <div class="p-4 bg-slate-900/90 border-2 rounded-xl min-w-[280px] shadow-2xl backdrop-blur transition-all duration-300" id="stageCard">
+                <p id="stageNumText" class="text-xs font-bold text-slate-400 uppercase tracking-widest mb-1">STAGE 1 / 2</p>
+                <h2 id="stageTitleText" class="pixel-font text-xl md:text-2xl font-bold text-amber-400 mb-1 glow-text-red">THE SUN</h2>
+                <p id="stageSubText" class="text-xs text-orange-300">HELIOS CORE (태양 코어)</p>
+            </div>
+            <button id="nextStageBtn" class="bg-slate-800 hover:bg-slate-700 text-white font-bold p-3 rounded-full border border-slate-600 transition cursor-pointer">
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"></path></svg>
+            </button>
+        </div>
+
+        <!-- 중앙 조작 안내 -->
+        <div class="my-auto flex flex-col items-center justify-center gap-4">
+            <div class="p-4 bg-slate-900/85 border-2 border-slate-700 rounded-xl max-w-md w-full shadow-2xl backdrop-blur">
+                <h3 class="text-xs font-bold text-slate-400 mb-2 flex items-center justify-center gap-2 pixel-font">
+                    CONTROLS
+                </h3>
+                <div class="grid grid-cols-2 gap-2 text-xs text-slate-300">
+                    <div class="bg-slate-800/80 p-2 rounded border border-slate-700">
+                        <span class="text-amber-400 font-bold block mb-1">좌우 이동</span>
+                        <kbd class="px-2 py-0.5 bg-slate-700 rounded text-xs">←</kbd> <kbd class="px-2 py-0.5 bg-slate-700 rounded text-xs">→</kbd>
+                    </div>
+                    <div class="bg-slate-800/80 p-2 rounded border border-slate-700">
+                        <span class="text-amber-400 font-bold block mb-1">2단 점프</span>
+                        <kbd class="px-2 py-0.5 bg-slate-700 rounded text-xs">Z</kbd> (위층 이동 가능)
+                    </div>
+                    <div class="bg-slate-800/80 p-2 rounded border border-slate-700">
+                        <span class="text-amber-400 font-bold block mb-1">레이저 사격 (쿨5초)</span>
+                        <kbd class="px-2 py-0.5 bg-slate-700 rounded text-xs">X</kbd>
+                    </div>
+                    <div class="bg-slate-800/80 p-2 rounded border border-slate-700">
+                        <span class="text-amber-400 font-bold block mb-1">대시 (쿨3초)</span>
+                        <kbd class="px-2 py-0.5 bg-slate-700 rounded text-xs">C</kbd>
+                    </div>
+                    <div class="col-span-2 bg-slate-800/80 p-2 rounded border border-slate-700 text-center">
+                        <span class="text-amber-400 font-bold inline mr-2">일시정지 / 메뉴:</span>
+                        <kbd class="px-2 py-0.5 bg-slate-700 rounded text-xs">T</kbd>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 스타트 버튼 -->
+            <button id="startBtn" class="btn-neon px-10 py-4 rounded-full text-white font-black text-xl md:text-2xl tracking-wider cursor-pointer transform transition flex items-center gap-3">
+                <span>START MISSION</span>
+                <svg class="w-6 h-6 animate-pulse" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14 5l7 7m0 0l-7 7m7-7H3"></path></svg>
+            </button>
+            <p class="pixel-font text-xs text-slate-400 blink">PRESS Z OR CLICK TO START</p>
+        </div>
+
+        <p class="text-xs text-slate-500">© 2026 TERRASPHERE ACTION GAME</p>
+    </div>
+
+    <!-- UI Overlay: 인게임 체력 및 스킬 게이지 HUD -->
+    <div id="gameHUD" class="fixed top-0 left-0 w-full p-4 z-20 flex justify-between items-start pointer-events-none hidden">
+        <!-- 플레이어 상태 -->
+        <div class="flex flex-col gap-2 bg-slate-900/80 border border-slate-700 p-3 rounded-xl backdrop-blur w-56">
+            <div class="flex justify-between items-center text-xs font-bold text-cyan-400">
+                <span>PLAYER HP</span>
+                <span id="playerHpText">100 / 100</span>
+            </div>
+            <div class="w-full bg-slate-800 h-3 rounded-full overflow-hidden border border-slate-700">
+                <div id="playerHpBar" class="bg-cyan-400 h-full w-full transition-all duration-100"></div>
+            </div>
+
+            <!-- 스킬 쿨타임 게이지 -->
+            <div class="grid grid-cols-2 gap-2 mt-1">
+                <div>
+                    <div class="flex justify-between text-[10px] text-slate-300">
+                        <span>사격 (X)</span>
+                        <span id="shootCoolText">READY</span>
+                    </div>
+                    <div class="w-full bg-slate-800 h-1.5 rounded-full overflow-hidden">
+                        <div id="shootCoolBar" class="bg-amber-400 h-full w-full"></div>
+                    </div>
+                </div>
+                <div>
+                    <div class="flex justify-between text-[10px] text-slate-300">
+                        <span>대시 (C)</span>
+                        <span id="dashCoolText">READY</span>
+                    </div>
+                    <div class="w-full bg-slate-800 h-1.5 rounded-full overflow-hidden">
+                        <div id="dashCoolBar" class="bg-blue-400 h-full w-full"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 보스 체력바 -->
+        <div class="flex flex-col items-center bg-slate-900/80 border border-slate-700 p-3 rounded-xl backdrop-blur max-w-xl w-full mx-4" id="bossHudCard">
+            <div class="flex justify-between items-center w-full text-xs font-bold text-red-400 mb-1 pixel-font" id="bossHudHeader">
+                <span id="bossNameText">BOSS: HELIOS CORE</span>
+                <span id="bossHpText">1000 / 1000</span>
+            </div>
+            <div class="w-full bg-slate-800 h-4 rounded-full overflow-hidden border border-slate-700">
+                <div id="bossHpBar" class="bg-gradient-to-r from-red-600 via-orange-500 to-amber-400 h-full w-full transition-all duration-100"></div>
+            </div>
+        </div>
+
+        <!-- T키 메뉴 안내 -->
+        <div class="text-xs font-bold text-slate-400 bg-slate-900/80 border border-slate-700 p-2 rounded-xl backdrop-blur">
+            [T] Pause
+        </div>
+    </div>
+
+    <!-- 모달: 일시정지 / pause 메뉴 (T키) -->
+    <div id="pauseModal" class="fixed inset-0 z-50 modal-bg flex items-center justify-center p-4 hidden">
+        <div class="bg-slate-900 border-2 border-cyan-500 rounded-2xl p-8 max-w-md w-full shadow-2xl text-center flex flex-col gap-4">
+            <h2 class="pixel-font text-3xl font-bold glow-text-cyan text-cyan-400">PAUSED</h2>
+            <p class="text-sm text-slate-300">게임을 일시정지했습니다.</p>
+            <button id="resumeBtn" class="btn-neon py-3 rounded-xl font-bold text-white shadow-lg text-lg cursor-pointer">
+                게임 계속하기 (Resume)
+            </button>
+            <button id="quitBtn" class="bg-slate-800 hover:bg-slate-700 border border-slate-600 py-3 rounded-xl font-bold text-slate-200 transition text-lg cursor-pointer">
+                메인 화면으로 (Main Menu)
+            </button>
+        </div>
+    </div>
+
+    <!-- 모달: 게임 결과 (승리 / 패배) -->
+    <div id="resultModal" class="fixed inset-0 z-50 modal-bg flex items-center justify-center p-4 hidden">
+        <div class="bg-slate-900 border-2 border-orange-500 rounded-2xl p-8 max-w-md w-full shadow-2xl text-center flex flex-col gap-3" id="resultCard">
+            <h2 id="resultTitle" class="pixel-font text-3xl font-bold glow-text-red">MISSION COMPLETE</h2>
+            <p id="resultDesc" class="text-sm text-slate-300">보스를 성공적으로 처치했습니다!</p>
+            <button id="resultMainBtn" class="btn-neon w-full py-3 rounded-xl font-bold text-white shadow-lg text-lg cursor-pointer">
+                메인 화면으로 돌아가기
+            </button>
+            <button id="restartBtn" class="bg-slate-800 hover:bg-slate-700 border border-slate-600 w-full py-2.5 rounded-xl font-bold text-slate-300 transition text-sm cursor-pointer">
+                다시 도전하기
+            </button>
+        </div>
+    </div>
+
+    <!-- 스크립트: 메인 게임 엔진 및 로직 -->
+    <script>
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+
+        // 스크린 크기 조절
+        function resizeCanvas() {
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+        }
+        window.addEventListener('resize', resizeCanvas);
+        resizeCanvas();
+
+        // 현재 스테이지 상태 관리 (1: Sun, 2: Pistol Star)
+        let currentStage = 1;
+        const totalStages = 2;
+
+        // 오토 스크롤 변수
+        let scrollOffset = 0;
+
+        // 게임 상태
+        let gameState = 'MENU'; // 'MENU', 'PLAYING', 'PAUSED', 'GAMEOVER', 'VICTORY'
+        
+        // 입력 키 관리
+        const keys = {
+            left: false,
+            right: false,
+            jump: false,
+            shoot: false,
+            dash: false
+        };
+
+        window.addEventListener('keydown', (e) => {
+            if (e.code === 'ArrowLeft') keys.left = true;
+            if (e.code === 'ArrowRight') keys.right = true;
+            
+            if (e.code === 'KeyZ') {
+                if (!keys.jump && gameState === 'PLAYING') {
+                    player.tryJump();
+                }
+                keys.jump = true;
+            }
+            if (e.code === 'KeyX') keys.shoot = true;
+            if (e.code === 'KeyC') keys.dash = true;
+
+            if (e.code === 'KeyT') {
+                if (gameState === 'PLAYING') {
+                    pauseGame();
+                } else if (gameState === 'PAUSED') {
+                    resumeGame();
+                }
+            }
+
+            if (gameState === 'MENU' && e.code === 'KeyZ') {
+                startGame();
+            }
+        });
+
+        window.addEventListener('keyup', (e) => {
+            if (e.code === 'ArrowLeft') keys.left = false;
+            if (e.code === 'ArrowRight') keys.right = false;
+            if (e.code === 'KeyZ') keys.jump = false;
+            if (e.code === 'KeyX') keys.shoot = false;
+            if (e.code === 'KeyC') keys.dash = false;
+        });
+
+        // 웹 오디오 API (사운드 효과)
+        const AudioContext = window.AudioContext || window.webkitAudioContext;
+        let audioCtx;
+
+        function initAudio() {
+            if (!audioCtx) audioCtx = new AudioContext();
+        }
+
+        function playSound(freq, type = 'sine', duration = 0.1, gainVal = 0.1) {
+            if (!audioCtx) return;
+            try {
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.type = type;
+                osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+                gain.gain.setValueAtTime(gainVal, audioCtx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+                osc.start();
+                osc.stop(audioCtx.currentTime + duration);
+            } catch (e) {}
+        }
+
+        // 다층 (1층, 2층, 3층) 하늘색 픽셀 플랫폼 관리자
+        class PlatformManager {
+            constructor() {
+                this.platformWidth = 320;
+                this.gapWidth = 140;
+            }
+
+            getTierY(tier) {
+                const baseFloor = canvas.height - 90;
+                if (tier === 1) return baseFloor;          // 1층 (바닥 플랫폼)
+                if (tier === 2) return baseFloor - 140;    // 2층 플랫폼
+                if (tier === 3) return baseFloor - 270;    // 3층 플랫폼
+                return baseFloor;
+            }
+
+            draw() {
+                ctx.save();
+                this.drawTierPlatforms(1, this.platformWidth, this.gapWidth, 1.0);
+                this.drawTierPlatforms(2, 280, 220, 0.6);
+                this.drawTierPlatforms(3, 220, 260, 1.2);
+                ctx.restore();
+            }
+
+            drawTierPlatforms(tier, pWidth, gapWidth, speedMult) {
+                const py = this.getTierY(tier);
+                const cycle = pWidth + gapWidth;
+                const offset = (scrollOffset * speedMult) % cycle;
+                const startX = -offset - cycle;
+
+                const topColor = currentStage === 1 ? '#f0f9ff' : '#e0f2fe';
+                const mainColor = currentStage === 1 ? '#0284c7' : '#0369a1';
+
+                for (let x = startX; x < canvas.width + cycle; x += cycle) {
+                    ctx.fillStyle = topColor;
+                    ctx.fillRect(x, py, pWidth, 3);
+
+                    ctx.fillStyle = '#7dd3fc';
+                    ctx.fillRect(x, py + 3, pWidth, 5);
+
+                    ctx.fillStyle = mainColor;
+                    ctx.fillRect(x, py + 8, pWidth, 14);
+
+                    ctx.fillStyle = '#0c4a6e';
+                    ctx.fillRect(x, py + 22, pWidth, 8);
+
+                    ctx.fillStyle = '#e0f2fe';
+                    for (let px = 12; px < pWidth - 12; px += 24) {
+                        ctx.fillRect(x + px, py + 6, 6, 6);
+                        ctx.fillRect(x + px + 10, py + 14, 4, 4);
+                    }
+
+                    ctx.fillStyle = '#0284c7';
+                    ctx.fillRect(x + 12, py + 30, 8, 14);
+                    ctx.fillRect(x + pWidth - 20, py + 30, 8, 14);
+                }
+            }
+
+            checkPlatformCollision(px, py, pw, ph, vy) {
+                if (vy < 0) return null;
+
+                const feetY = py + ph;
+                const tiers = [1, 2, 3];
+
+                for (let tier of tiers) {
+                    const targetY = this.getTierY(tier);
+                    if (feetY >= targetY && feetY <= targetY + 20) {
+                        const pWidth = tier === 1 ? this.platformWidth : (tier === 2 ? 280 : 220);
+                        const gapWidth = tier === 1 ? this.gapWidth : (tier === 2 ? 220 : 260);
+                        const speedMult = tier === 1 ? 1.0 : (tier === 2 ? 0.6 : 1.2);
+                        const cycle = pWidth + gapWidth;
+                        const offset = (scrollOffset * speedMult) % cycle;
+
+                        const centerFoot = px + pw / 2;
+                        const localX = ((centerFoot + offset) % cycle + cycle) % cycle;
+                        if (localX < pWidth) {
+                            return targetY - ph;
+                        }
+                    }
+                }
+                return null;
+            }
+        }
+
+        const platformManager = new PlatformManager();
+
+        // 픽셀이 조밀하고 세밀해진 백발 적안 여캐 플레이어
+        class Player {
+            constructor() {
+                this.width = 32;
+                this.height = 54;
+                this.x = 120;
+                this.y = canvas.height - 180;
+                this.vx = 0;
+                this.vy = 0;
+                this.speed = 6.8;
+                this.jumpPower = -14.0;
+                this.gravity = 0.65;
+                this.isGrounded = false;
+                this.jumpCount = 0;
+                this.maxJumps = 2;
+                this.facing = 1;
+                
+                this.maxHp = 100;
+                this.hp = 100;
+                this.invulnerableTimer = 0;
+
+                this.shootCooldownMax = 5.0; 
+                this.shootCooldown = 0;
+
+                this.dashCooldownMax = 3.0; 
+                this.dashCooldown = 0;
+                this.isDashing = false;
+                this.dashTimer = 0;
+
+                this.animTimer = 0;
+            }
+
+            reset() {
+                this.x = 120;
+                this.y = canvas.height - 180;
+                this.vx = 0;
+                this.vy = 0;
+                this.hp = this.maxHp;
+                this.shootCooldown = 0;
+                this.dashCooldown = 0;
+                this.isDashing = false;
+                this.invulnerableTimer = 0;
+                this.jumpCount = 0;
+            }
+
+            tryJump() {
+                if (this.jumpCount < this.maxJumps) {
+                    this.vy = this.jumpPower;
+                    this.jumpCount++;
+                    this.isGrounded = false;
+                    playSound(380 + this.jumpCount * 140, 'square', 0.15, 0.12);
+                }
+            }
+
+            update(dt) {
+                this.animTimer += dt * 10;
+                if (this.shootCooldown > 0) this.shootCooldown -= dt;
+                if (this.dashCooldown > 0) this.dashCooldown -= dt;
+                if (this.invulnerableTimer > 0) this.invulnerableTimer -= dt;
+
+                if (this.isDashing) {
+                    this.dashTimer -= dt;
+                    this.vx = this.facing * 17;
+                    this.vy = 0;
+                    if (this.dashTimer <= 0) {
+                        this.isDashing = false;
+                    }
+                } else {
+                    if (keys.left) {
+                        this.vx = -this.speed;
+                        this.facing = -1;
+                    } else if (keys.right) {
+                        this.vx = this.speed;
+                        this.facing = 1;
+                    } else {
+                        this.vx = 0;
+                    }
+
+                    this.vy += this.gravity;
+
+                    if (keys.dash && this.dashCooldown <= 0) {
+                        this.isDashing = true;
+                        this.dashTimer = 0.2;
+                        this.dashCooldown = this.dashCooldownMax;
+                        playSound(650, 'sawtooth', 0.2, 0.15);
+                    }
+
+                    if (keys.shoot && this.shootCooldown <= 0) {
+                        this.shootLaser();
+                        this.shootCooldown = this.shootCooldownMax;
+                    }
+                }
+
+                this.x += this.vx;
+                this.y += this.vy;
+
+                const groundY = platformManager.checkPlatformCollision(this.x, this.y, this.width, this.height, this.vy);
+                if (groundY !== null) {
+                    this.y = groundY;
+                    this.vy = 0;
+                    this.isGrounded = true;
+                    this.jumpCount = 0;
+                }
+
+                if (this.y > canvas.height + 40) {
+                    this.takeFallDamage();
+                }
+
+                if (this.x < 20) this.x = 20;
+                if (this.x + this.width > canvas.width - 20) this.x = canvas.width - 20 - this.width;
+            }
+
+            takeFallDamage() {
+                this.hp -= 30;
+                playSound(150, 'sawtooth', 0.4, 0.3);
+                this.invulnerableTimer = 2.0;
+
+                if (this.hp <= 0) {
+                    this.hp = 0;
+                    endGame(false);
+                } else {
+                    this.x = 120;
+                    this.y = canvas.height - 200;
+                    this.vy = 0;
+                }
+            }
+
+            shootLaser() {
+                const startX = this.facing === 1 ? this.x + this.width : this.x;
+                const startY = this.y + 24;
+                playerLasers.push(new PlayerLaser(startX, startY, this.facing));
+                playSound(900, 'sawtooth', 0.3, 0.2);
+            }
+
+            takeDamage(amount) {
+                if (this.invulnerableTimer > 0 || this.isDashing) return;
+                this.hp -= amount;
+                this.invulnerableTimer = 1.0;
+                playSound(180, 'sawtooth', 0.3, 0.2);
+                if (this.hp <= 0) {
+                    this.hp = 0;
+                    endGame(false);
+                }
+            }
+
+            draw() {
+                if (this.invulnerableTimer > 0 && Math.floor(Date.now() / 80) % 2 === 0) return;
+
+                const run = Math.sin(this.animTimer * 1.6);
+                const bob = this.isGrounded ? Math.abs(run) * 1.5 : Math.sin(this.animTimer * 0.7) * 1.5;
+                const legSwing = this.isGrounded && Math.abs(this.vx) > 0.1 ? run * 4 : 0;
+                const hairSwing = Math.sin(this.animTimer * 0.55) * 2;
+                const f = this.facing;
+
+                ctx.save();
+                ctx.translate(this.x + this.width / 2, this.y + this.height / 2 + bob);
+
+                if (this.isDashing) {
+                    for (let i = 3; i >= 1; i--) {
+                        ctx.globalAlpha = 0.12 * i;
+                        ctx.fillStyle = '#67e8f9';
+                        ctx.fillRect(-f * (14 + i * 10) - 10, -23, 24, 48);
+                    }
+                    ctx.globalAlpha = 1;
+                    ctx.shadowColor = '#67e8f9';
+                    ctx.shadowBlur = 18;
+                }
+
+                ctx.fillStyle = 'rgba(2, 6, 23, 0.45)';
+                ctx.fillRect(-13, 27, 26, 3);
+
+                ctx.fillStyle = '#64748b';
+                ctx.fillRect(-10, -49, 7, 24);
+                ctx.fillRect(3, -51, 7, 26);
+                ctx.fillStyle = '#f8fafc';
+                ctx.fillRect(-9, -50, 5, 22);
+                ctx.fillRect(4, -52, 5, 24);
+                ctx.fillStyle = '#fda4af';
+                ctx.fillRect(-8, -47, 3, 17);
+                ctx.fillRect(5, -49, 3, 18);
+                ctx.fillStyle = '#ffffff';
+                ctx.fillRect(-7, -50, 2, 7);
+                ctx.fillRect(6, -52, 2, 8);
+
+                ctx.fillStyle = '#94a3b8';
+                ctx.fillRect(-13, -25, 26, 40);
+                ctx.fillRect(-16, -15, 7, 28);
+                ctx.fillRect(9, -16, 7, 27);
+                ctx.fillStyle = '#e2e8f0';
+                ctx.fillRect(-11, -24, 22, 35);
+                ctx.fillRect(-14, -14, 5, 22);
+                ctx.fillRect(9, -12, 5, 21);
+                ctx.fillStyle = '#ffffff';
+                ctx.fillRect(-8, -22, 16, 30);
+                ctx.fillRect(-12, -12, 4, 17);
+                ctx.fillStyle = '#cbd5e1';
+                ctx.fillRect(-11 + hairSwing, 8, 5, 8);
+                ctx.fillRect(6 + hairSwing, 7, 5, 8);
+
+                ctx.fillStyle = '#111827';
+                ctx.fillRect(-10, -8, 20, 23);
+                ctx.fillStyle = '#f8fafc';
+                ctx.fillRect(-8, -10, 16, 17);
+                ctx.fillStyle = '#1f2937';
+                ctx.fillRect(-7, -2, 14, 15);
+                ctx.fillStyle = '#be123c';
+                ctx.fillRect(-2, -5, 4, 9);
+                ctx.fillRect(-9, 7, 18, 3);
+                ctx.fillStyle = '#f8fafc';
+                ctx.fillRect(-11, 10, 22, 4);
+                ctx.fillStyle = '#9f1239';
+                ctx.fillRect(-12, 14, 24, 3);
+                ctx.fillStyle = '#fda4af';
+                ctx.fillRect(-2, -3, 4, 3);
+
+                ctx.fillStyle = '#f8fafc';
+                ctx.fillRect(-13, -7, 5, 13);
+                ctx.fillRect(8, -7, 5, 13);
+                ctx.fillStyle = '#475569';
+                ctx.fillRect(-13, 4, 5, 6);
+                ctx.fillRect(8, 4, 5, 6);
+                ctx.fillStyle = '#be123c';
+                ctx.fillRect(-13, 1, 5, 2);
+                ctx.fillRect(8, 1, 5, 2);
+
+                ctx.fillStyle = '#f1c7c4';
+                ctx.fillRect(-7, 13 + legSwing, 5, 8);
+                ctx.fillRect(2, 13 - legSwing, 5, 8);
+                ctx.fillStyle = '#111827';
+                ctx.fillRect(-8, 19 + legSwing, 8, 7);
+                ctx.fillRect(1, 19 - legSwing, 8, 7);
+                ctx.fillStyle = '#f8fafc';
+                ctx.fillRect(-8, 19 + legSwing, 7, 2);
+                ctx.fillRect(2, 19 - legSwing, 7, 2);
+                ctx.fillStyle = '#be123c';
+                ctx.fillRect(-9, 25 + legSwing, 10, 3);
+                ctx.fillRect(1, 25 - legSwing, 11, 3);
+
+                ctx.fillStyle = '#e9b8b6';
+                ctx.fillRect(-7, -25, 14, 14);
+                ctx.fillStyle = '#f7d4ce';
+                ctx.fillRect(-6, -24, 12, 11);
+                ctx.fillStyle = '#d99a9b';
+                ctx.fillRect(-5, -13, 3, 2);
+
+                ctx.fillStyle = '#94a3b8';
+                ctx.fillRect(-9, -29, 18, 8);
+                ctx.fillStyle = '#f8fafc';
+                ctx.fillRect(-8, -30, 16, 7);
+                ctx.fillRect(-10, -24, 5, 12);
+                ctx.fillRect(5, -25, 5, 13);
+                ctx.fillStyle = '#ffffff';
+                ctx.fillRect(-6, -29, 11, 5);
+                if (f === 1) {
+                    ctx.fillRect(-1, -25, 7, 8);
+                    ctx.fillRect(4, -22, 4, 7);
+                } else {
+                    ctx.fillRect(-6, -25, 7, 8);
+                    ctx.fillRect(-8, -22, 4, 7);
+                }
+
+                const eyeX = f === 1 ? 2 : -7;
+                ctx.fillStyle = '#881337';
+                ctx.fillRect(eyeX, -19, 5, 3);
+                ctx.fillStyle = '#f43f5e';
+                ctx.fillRect(eyeX + 1, -19, 3, 2);
+                ctx.fillStyle = '#fff1f2';
+                ctx.fillRect(eyeX + (f === 1 ? 3 : 1), -19, 1, 1);
+
+                ctx.fillStyle = '#111827';
+                ctx.fillRect(f === 1 ? -11 : 7, -27, 5, 4);
+                ctx.fillRect(f === 1 ? -14 : 10, -30, 5, 5);
+                ctx.fillRect(f === 1 ? -14 : 10, -24, 5, 4);
+                ctx.fillStyle = '#e11d48';
+                ctx.fillRect(f === 1 ? -10 : 8, -27, 3, 3);
+
+                const gunX = f === 1 ? 9 : -23;
+                ctx.fillStyle = '#111827';
+                ctx.fillRect(gunX, -3, 15, 7);
+                ctx.fillStyle = '#cbd5e1';
+                ctx.fillRect(gunX + 2, -5, 10, 3);
+                ctx.fillStyle = '#f43f5e';
+                ctx.fillRect(gunX + (f === 1 ? 8 : 3), -2, 5, 2);
+
+                ctx.restore();
+            }
+        }
+
+        // 플레이어 레이저 빔
+        class PlayerLaser {
+            constructor(x, y, direction) {
+                this.x = x;
+                this.y = y;
+                this.dir = direction;
+                this.life = 0.25;
+                this.maxLife = 0.25;
+                this.height = 22;
+                this.hitDone = false;
+            }
+
+            update(dt) {
+                this.life -= dt;
+            }
+
+            draw() {
+                const alpha = Math.max(0, this.life / this.maxLife);
+                ctx.save();
+                ctx.globalAlpha = alpha;
+
+                const laserLength = canvas.width;
+                const endX = this.dir === 1 ? this.x + laserLength : this.x - laserLength;
+                const startX = this.x;
+
+                ctx.fillStyle = '#ff0055';
+                ctx.shadowColor = '#ff0055';
+                ctx.shadowBlur = 20;
+                const drawX = this.dir === 1 ? startX : endX;
+                ctx.fillRect(drawX, this.y - this.height / 2, laserLength, this.height);
+
+                ctx.fillStyle = '#ffffff';
+                ctx.fillRect(drawX, this.y - this.height / 6, laserLength, this.height / 3);
+
+                ctx.restore();
+            }
+        }
+
+        // 공간 지정 폭발 객체 (범위 105px 확대)
+        class AreaExplosion {
+            constructor(x, y, color = '#ff5000', glowColor = '#ff3300') {
+                this.x = x;
+                this.y = y;
+                this.radius = 105;
+                this.timer = 0;
+                this.maxWarningTime = 1.0;
+                this.exploded = false;
+                this.explodeDuration = 0.35;
+                this.color = color;
+                this.glowColor = glowColor;
+            }
+
+            update(dt, player) {
+                this.timer += dt;
+                if (!this.exploded && this.timer >= this.maxWarningTime) {
+                    this.exploded = true;
+                    playSound(120, 'sawtooth', 0.3, 0.3);
+                }
+
+                if (this.exploded) {
+                    const dx = player.x + player.width / 2 - this.x;
+                    const dy = player.y + player.height / 2 - this.y;
+                    if (Math.sqrt(dx * dx + dy * dy) < this.radius) {
+                        player.takeDamage(20);
+                    }
+                }
+            }
+
+            draw() {
+                ctx.save();
+                if (!this.exploded) {
+                    const blink = Math.floor(Date.now() / 100) % 2 === 0;
+                    ctx.strokeStyle = blink ? '#ff0000' : (currentStage === 2 ? '#00ffff' : '#ff8800');
+                    ctx.lineWidth = 3;
+                    ctx.beginPath();
+                    ctx.arc(this.x, this.y, this.radius, 0, Math.PI * 2);
+                    ctx.stroke();
+
+                    ctx.fillStyle = currentStage === 2 ? 'rgba(0, 255, 255, 0.25)' : 'rgba(255, 0, 0, 0.25)';
+                    ctx.fill();
+                } else {
+                    ctx.fillStyle = this.color;
+                    ctx.shadowColor = this.glowColor;
+                    ctx.shadowBlur = 25;
+                    ctx.beginPath();
+                    ctx.arc(this.x, this.y, this.radius, 0, Math.PI * 2);
+                    ctx.fill();
+
+                    ctx.fillStyle = '#ffffff';
+                    ctx.beginPath();
+                    ctx.arc(this.x, this.y, this.radius * 0.5, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+                ctx.restore();
+            }
+        }
+
+        // 참격 (Solar Blade / Pistol Star Crescent Blade)
+        class SolarBlade {
+            constructor(x, y, vx, vy, mainColor = '#ff2200', glowColor = '#ff6600') {
+                this.x = x;
+                this.y = y;
+                this.vx = vx;
+                this.vy = vy;
+                this.width = 70;
+                this.height = 20;
+                this.mainColor = mainColor;
+                this.glowColor = glowColor;
+            }
+
+            update() {
+                this.x += this.vx;
+                this.y += this.vy;
+            }
+
+            draw() {
+                ctx.save();
+                ctx.translate(this.x, this.y);
+                const angle = Math.atan2(this.vy, this.vx);
+                ctx.rotate(angle);
+
+                ctx.fillStyle = this.mainColor;
+                ctx.shadowColor = this.glowColor;
+                ctx.shadowBlur = 15;
+                ctx.beginPath();
+                ctx.ellipse(0, 0, this.width / 2, this.height / 2, 0, 0, Math.PI * 2);
+                ctx.fill();
+
+                ctx.fillStyle = '#ffffff';
+                ctx.beginPath();
+                ctx.ellipse(0, 0, this.width / 4, this.height / 4, 0, 0, Math.PI * 2);
+                ctx.fill();
+
+                ctx.restore();
+            }
+        }
+
+        // 보스 Stage 1: 태양 (Helios Core)
+        class BossSun {
+            constructor() {
+                this.radius = 220;
+                this.x = canvas.width + 50;
+                this.y = canvas.height / 2;
+                this.maxHp = 1000;
+                this.hp = 1000;
+                
+                this.time = 0;
+                this.patternTimer = 0;
+                this.patternDelay = 4.0;
+                this.elapsedFight = 0;
+
+                this.isChargingBeam = false;
+                this.beamTimer = 0;
+                this.beamY = 0;
+            }
+
+            reset() {
+                this.x = canvas.width - 40;
+                this.y = canvas.height / 2;
+                this.hp = this.maxHp;
+                this.patternTimer = 0;
+                this.elapsedFight = 0;
+                this.isChargingBeam = false;
+            }
+
+            update(dt, player) {
+                this.time += dt;
+                this.elapsedFight += dt;
+
+                this.y = (canvas.height / 2 - 20) + Math.sin(this.time * 2.8) * 55;
+                this.x = (canvas.width - 40) + Math.cos(this.time * 1.8) * 35;
+
+                this.patternTimer += dt;
+                if (this.patternTimer >= this.patternDelay) {
+                    this.patternTimer = 0;
+                    this.triggerRandomPattern(player);
+                }
+
+                if (this.isChargingBeam) {
+                    this.beamTimer += dt;
+                    if (this.beamTimer > 1.8) {
+                        this.isChargingBeam = false;
+                    }
+                }
+            }
+
+            triggerRandomPattern(player) {
+                const patterns = ['BLADES', 'EXPLOSIONS', 'BEAM', 'BULLETS'];
+                const selected = patterns[Math.floor(Math.random() * patterns.length)];
+
+                if (selected === 'BLADES') {
+                    let count = 0;
+                    const interval = setInterval(() => {
+                        if (gameState !== 'PLAYING') { clearInterval(interval); return; }
+                        const angle = Math.atan2(player.y - this.y, player.x - this.x);
+                        solarBlades.push(new SolarBlade(this.x - this.radius + 40, this.y, Math.cos(angle) * 11, Math.sin(angle) * 11));
+                        playSound(300, 'sawtooth', 0.15);
+                        count++;
+                        if (count >= 4) clearInterval(interval);
+                    }, 250);
+                }
+                else if (selected === 'EXPLOSIONS') {
+                    areaExplosions.push(new AreaExplosion(player.x + 15, player.y + 20));
+                    setTimeout(() => {
+                        if (gameState === 'PLAYING') areaExplosions.push(new AreaExplosion(player.x - 60, player.y - 40));
+                    }, 300);
+                    setTimeout(() => {
+                        if (gameState === 'PLAYING') areaExplosions.push(new AreaExplosion(player.x + 80, player.y + 50));
+                    }, 600);
+                    playSound(440, 'triangle', 0.2);
+                }
+                else if (selected === 'BEAM') {
+                    this.isChargingBeam = true;
+                    this.beamTimer = 0;
+                    this.beamY = player.y + player.height / 2;
+                }
+                else if (selected === 'BULLETS') {
+                    const count = 36;
+                    for (let i = 0; i < count; i++) {
+                        const angle = (Math.PI * 2 / count) * i + (Math.random() * 0.2 - 0.1);
+                        const speed = 11 + Math.random() * 3;
+                        bossBullets.push(new BossBullet(this.x - 80, this.y, Math.cos(angle) * speed, Math.sin(angle) * speed, 8, '#ff4500'));
+                    }
+                    playSound(220, 'sawtooth', 0.3);
+                }
+            }
+
+            takeDamage(amount) {
+                this.hp -= amount;
+                playSound(500, 'sine', 0.05);
+                if (this.hp <= 0) {
+                    this.hp = 0;
+                    endGame(true);
+                }
+            }
+
+            draw() {
+                ctx.save();
+
+                if (this.isChargingBeam) {
+                    if (this.beamTimer < 1.0) {
+                        const blink = Math.floor(Date.now() / 80) % 2 === 0;
+                        if (blink) {
+                            ctx.strokeStyle = '#ff0000';
+                            ctx.lineWidth = 5;
+                            ctx.beginPath();
+                            ctx.moveTo(0, this.beamY);
+                            ctx.lineTo(canvas.width, this.beamY);
+                            ctx.stroke();
+                        }
+                    } else {
+                        ctx.fillStyle = 'rgba(255, 60, 0, 0.9)';
+                        ctx.shadowColor = '#ff0000';
+                        ctx.shadowBlur = 30;
+                        ctx.fillRect(0, this.beamY - 35, canvas.width, 70);
+                        ctx.fillStyle = '#ffffff';
+                        ctx.fillRect(0, this.beamY - 14, canvas.width, 28);
+
+                        if (gameState === 'PLAYING' && player.y < this.beamY + 35 && player.y + player.height > this.beamY - 35) {
+                            player.takeDamage(20);
+                        }
+                    }
+                }
+
+                const pulse = Math.sin(this.time * 6) * 18;
+                const grad = ctx.createRadialGradient(this.x, this.y, this.radius * 0.2, this.x, this.y, this.radius + 90 + pulse);
+                grad.addColorStop(0, '#ffffff');
+                grad.addColorStop(0.2, '#ffee00');
+                grad.addColorStop(0.55, '#ff3300');
+                grad.addColorStop(0.85, '#990000');
+                grad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+
+                ctx.fillStyle = grad;
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, this.radius + 100 + pulse, 0, Math.PI * 2);
+                ctx.fill();
+
+                ctx.fillStyle = '#dc2626';
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, this.radius, 0, Math.PI * 2);
+                ctx.fill();
+
+                ctx.fillStyle = '#f97316';
+                for (let angle = 0; angle < Math.PI * 2; angle += 0.35) {
+                    const rx = this.x + Math.cos(angle + this.time) * (110 + Math.sin(angle * 4) * 35);
+                    const ry = this.y + Math.sin(angle + this.time) * (110 + Math.cos(angle * 4) * 35);
+                    ctx.fillRect(rx, ry, 12, 12);
+                }
+
+                ctx.fillStyle = '#fef08a';
+                ctx.fillRect(this.x - 140, this.y - 70, 32, 20);
+                ctx.fillRect(this.x - 110, this.y - 40, 24, 16);
+                ctx.fillRect(this.x - 170, this.y + 30, 48, 28);
+                ctx.fillRect(this.x - 100, this.y + 100, 36, 20);
+
+                ctx.restore();
+            }
+        }
+
+        // 보스 Stage 2: 피스톨 스타 (Pistol Star - 극대거성)
+        // 1스테이지 베이스 패턴과 2스테이지 특수 패턴이 완전 별도의 이중 타이머로 쉼없이 중첩 발동!
+        class BossPistolStar {
+            constructor() {
+                this.radius = 200;
+                this.x = canvas.width + 50;
+                this.y = canvas.height / 2;
+                this.maxHp = 1300;
+                this.hp = 1300;
+                
+                this.time = 0;
+
+                // 타이머 A: 1스테이지 베이스 기믹 (참격, 폭발, 가로빔, 360탄막)
+                this.basePatternTimer = 0;
+                this.basePatternDelay = 4.0;
+
+                // 타이머 B: 2스테이지 특수 기믹 (유도 펄서, 파동 탄막, 바닥 경고, 록온 스나이프 빔)
+                this.pistolPatternTimer = 0;
+                this.pistolPatternDelay = 3.2;
+
+                // 빔 충전 상태 (1스테이지 베이스 기믹)
+                this.isChargingBeam = false;
+                this.beamTimer = 0;
+                this.beamY = 0;
+
+                // 록온 스나이프 빔 상태 (2스테이지 고유 기믹)
+                this.isLockingOn = false;
+                this.lockTimer = 0;
+                this.lockTargetX = 0;
+                this.lockTargetY = 0;
+            }
+
+            reset() {
+                this.x = canvas.width - 40;
+                this.y = canvas.height / 2;
+                this.hp = this.maxHp;
+                this.basePatternTimer = 0;
+                this.pistolPatternTimer = 0;
+                this.isChargingBeam = false;
+                this.isLockingOn = false;
+            }
+
+            update(dt, player) {
+                this.time += dt;
+
+                // 록온 레이저를 쏘고 있는 중(!this.isLockingOn || this.lockTimer < 1.0)이 아닐 때만 이동
+                // 사격 중(1.0s ~ 1.6s)에는 위치가 고정되어 멈추게 됩니다.
+                if (!this.isLockingOn || this.lockTimer < 1.0) {
+                    this.y = (canvas.height / 2) + Math.sin(this.time * 3.5) * 70;
+                    this.x = (canvas.width - 50) + Math.cos(this.time * 2.2) * 45;
+                }
+
+                // 독립 사이클 1: 1스테이지 기반 패턴 발동
+                this.basePatternTimer += dt;
+                if (this.basePatternTimer >= this.basePatternDelay) {
+                    this.basePatternTimer = 0;
+                    this.triggerBasePattern(player);
+                }
+
+                // 독립 사이클 2: 2스테이지 전용 패턴 동시 발동
+                this.pistolPatternTimer += dt;
+                if (this.pistolPatternTimer >= this.pistolPatternDelay) {
+                    this.pistolPatternTimer = 0;
+                    this.triggerPistolPattern(player);
+                }
+
+                // 1스테이지 베이스 가로 레이저 타이머
+                if (this.isChargingBeam) {
+                    this.beamTimer += dt;
+                    if (this.beamTimer > 1.8) {
+                        this.isChargingBeam = false;
+                    }
+                }
+
+                // 2스테이지 록온 스나이프 빔 타이머
+                if (this.isLockingOn) {
+                    this.lockTimer += dt;
+                    if (this.lockTimer < 1.0) {
+                        // 1초간 플레이어를 실시간 추적
+                        this.lockTargetX = player.x + player.width / 2;
+                        this.lockTargetY = player.y + player.height / 2;
+                    } else if (this.lockTimer > 1.6) {
+                        this.isLockingOn = false;
+                    }
+                }
+            }
+
+            // [사이클 A] 1스테이지 기본 패턴의 피스톨 스타 리스킨 버전
+            triggerBasePattern(player) {
+                const patterns = ['BLADES', 'EXPLOSIONS', 'BEAM', 'BULLETS'];
+                const selected = patterns[Math.floor(Math.random() * patterns.length)];
+
+                if (selected === 'BLADES') {
+                    let count = 0;
+                    const interval = setInterval(() => {
+                        if (gameState !== 'PLAYING') { clearInterval(interval); return; }
+                        const angle = Math.atan2(player.y - this.y, player.x - this.x);
+                        solarBlades.push(new SolarBlade(this.x - this.radius + 40, this.y, Math.cos(angle) * 11, Math.sin(angle) * 11, '#0284c7', '#38bdf8'));
+                        playSound(350, 'sawtooth', 0.15);
+                        count++;
+                        if (count >= 4) clearInterval(interval);
+                    }, 250);
+                }
+                else if (selected === 'EXPLOSIONS') {
+                    areaExplosions.push(new AreaExplosion(player.x + 15, player.y + 20, 'rgba(2, 132, 199, 0.85)', '#38bdf8'));
+                    setTimeout(() => {
+                        if (gameState === 'PLAYING') areaExplosions.push(new AreaExplosion(player.x - 60, player.y - 40, 'rgba(2, 132, 199, 0.85)', '#38bdf8'));
+                    }, 300);
+                    setTimeout(() => {
+                        if (gameState === 'PLAYING') areaExplosions.push(new AreaExplosion(player.x + 80, player.y + 50, 'rgba(2, 132, 199, 0.85)', '#38bdf8'));
+                    }, 600);
+                    playSound(440, 'triangle', 0.2);
+                }
+                else if (selected === 'BEAM') {
+                    this.isChargingBeam = true;
+                    this.beamTimer = 0;
+                    this.beamY = player.y + player.height / 2;
+                }
+                else if (selected === 'BULLETS') {
+                    const count = 36;
+                    for (let i = 0; i < count; i++) {
+                        const angle = (Math.PI * 2 / count) * i + (Math.random() * 0.2 - 0.1);
+                        const speed = 11 + Math.random() * 3;
+                        bossBullets.push(new BossBullet(this.x - 80, this.y, Math.cos(angle) * speed, Math.sin(angle) * speed, 8, '#00ffff'));
+                    }
+                    playSound(280, 'sawtooth', 0.3);
+                }
+            }
+
+            // [사이클 B] 2스테이지 고유 신규 패턴
+            triggerPistolPattern(player) {
+                const patterns = ['HOMING_PULSAR', 'SNAKE_WAVE', 'GROUND_SURGE', 'CROSSHAIR_SNIPE'];
+                const selected = patterns[Math.floor(Math.random() * patterns.length)];
+
+                if (selected === 'HOMING_PULSAR') {
+                    // 유도 펄서 탄막 6발
+                    let count = 0;
+                    const interval = setInterval(() => {
+                        if (gameState !== 'PLAYING') { clearInterval(interval); return; }
+                        const angle = Math.atan2((player.y + player.height/2) - this.y, (player.x + player.width/2) - (this.x - this.radius));
+                        bossBullets.push(new BossBullet(this.x - 80, this.y, Math.cos(angle) * 12, Math.sin(angle) * 12, 10, '#38bdf8'));
+                        playSound(600, 'sine', 0.1);
+                        count++;
+                        if (count >= 6) clearInterval(interval);
+                    }, 200);
+                }
+                else if (selected === 'SNAKE_WAVE') {
+                    // 파동형 탄막 (Snake Wave)
+                    for (let band = -1; band <= 1; band++) {
+                        for (let i = 0; i < 13; i++) {
+                            const y = this.y + band * 92 + (i - 6) * 5;
+                            bossBullets.push(new BossBullet(
+                                this.x - 100, y, -10.5, 0, 8, '#7dd3fc', true,
+                                band * 0.9 + i * 0.16, 54 + Math.abs(band) * 10
+                            ));
+                        }
+                    }
+                    playSound(450, 'sawtooth', 0.25);
+                }
+                else if (selected === 'GROUND_SURGE') {
+                    // 지면 솟구침 패턴
+                    spawnGroundLances(5, player.x + player.width / 2);
+                    playSound(180, 'triangle', 0.3);
+                }
+                else if (selected === 'CROSSHAIR_SNIPE') {
+                    // 스나이프 록온 레이저
+                    this.isLockingOn = true;
+                    this.lockTimer = 0;
+                    this.lockTargetX = player.x + player.width / 2;
+                    this.lockTargetY = player.y + player.height / 2;
+                }
+            }
+
+            takeDamage(amount) {
+                this.hp -= amount;
+                playSound(650, 'sine', 0.05);
+                if (this.hp <= 0) {
+                    this.hp = 0;
+                    endGame(true);
+                }
+            }
+
+            draw() {
+                ctx.save();
+
+                // 1. 1스테이지 가로 레이저 비주얼 (청색 버전)
+                if (this.isChargingBeam) {
+                    if (this.beamTimer < 1.0) {
+                        const blink = Math.floor(Date.now() / 80) % 2 === 0;
+                        if (blink) {
+                            ctx.strokeStyle = '#00ffff';
+                            ctx.lineWidth = 5;
+                            ctx.beginPath();
+                            ctx.moveTo(0, this.beamY);
+                            ctx.lineTo(canvas.width, this.beamY);
+                            ctx.stroke();
+                        }
+                    } else {
+                        ctx.fillStyle = 'rgba(0, 217, 255, 0.9)';
+                        ctx.shadowColor = '#00ffff';
+                        ctx.shadowBlur = 30;
+                        ctx.fillRect(0, this.beamY - 35, canvas.width, 70);
+                        ctx.fillStyle = '#ffffff';
+                        ctx.fillRect(0, this.beamY - 14, canvas.width, 28);
+
+                        if (gameState === 'PLAYING' && player.y < this.beamY + 35 && player.y + player.height > this.beamY - 35) {
+                            player.takeDamage(20);
+                        }
+                    }
+                }
+
+                // 2. 2스테이지 스나이핑 록온 레이저 및 데미지 판정 (버그 완전 수정)
+                if (this.isLockingOn) {
+                    if (this.lockTimer < 1.0) {
+                        // 조준 점선
+                        ctx.strokeStyle = '#00ffff';
+                        ctx.lineWidth = 2;
+                        ctx.setLineDash([6, 6]);
+                        ctx.beginPath();
+                        ctx.moveTo(this.x - 100, this.y);
+                        ctx.lineTo(this.lockTargetX, this.lockTargetY);
+                        ctx.stroke();
+                        ctx.setLineDash([]);
+
+                        // 조준 원 타겟링
+                        ctx.strokeStyle = '#ff0055';
+                        ctx.lineWidth = 3;
+                        ctx.beginPath();
+                        ctx.arc(this.lockTargetX, this.lockTargetY, 25, 0, Math.PI * 2);
+                        ctx.stroke();
+                    } else {
+                        // 스나이프 빔 발사 (1.0s ~ 1.6s)
+                        const startX = this.x - 100;
+                        const startY = this.y;
+                        const dx = this.lockTargetX - startX;
+                        const dy = this.lockTargetY - startY;
+                        const angle = Math.atan2(dy, dx);
+                        const length = Math.sqrt(dx * dx + dy * dy);
+
+                        ctx.save();
+                        ctx.translate(startX, startY);
+                        ctx.rotate(angle);
+
+                        // 굵은 청색 빔 랜더링
+                        ctx.fillStyle = 'rgba(0, 255, 255, 0.9)';
+                        ctx.shadowColor = '#00ffff';
+                        ctx.shadowBlur = 30;
+                        ctx.fillRect(0, -24, 2000, 48);
+
+                        ctx.fillStyle = '#ffffff';
+                        ctx.fillRect(0, -8, 2000, 16);
+                        ctx.restore();
+
+                        // ★ 레이저 데미지 판정 고침: 플레이어 중심점과의 수직 거리 계산
+                        if (gameState === 'PLAYING') {
+                            const pCenterX = player.x + player.width / 2;
+                            const pCenterY = player.y + player.height / 2;
+                            
+                            // 직선 방정식 (Ax + By + C = 0) 거리 공식 적용
+                            const A = dy;
+                            const B = -dx;
+                            const C = dx * startY - dy * startX;
+
+                            const dist = Math.abs(A * pCenterX + B * pCenterY + C) / Math.sqrt(A * A + B * B);
+                            
+                            // 빔의 반경(24px) + 플레이어 히트박스 여유(16px) 이내에 접속하면 데미지 부여
+                            if (dist < 40) {
+                                player.takeDamage(25);
+                            }
+                        }
+                    }
+                }
+
+                // 피스톨 스타 거대 오라 (딥 블루 & 펄스)
+                const pulse = Math.sin(this.time * 8) * 20;
+                const grad = ctx.createRadialGradient(this.x, this.y, this.radius * 0.2, this.x, this.y, this.radius + 80 + pulse);
+                grad.addColorStop(0, '#ffffff');
+                grad.addColorStop(0.25, '#38bdf8');
+                grad.addColorStop(0.6, '#0284c7');
+                grad.addColorStop(0.85, '#0369a1');
+                grad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+
+                ctx.fillStyle = grad;
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, this.radius + 90 + pulse, 0, Math.PI * 2);
+                ctx.fill();
+
+                // 딥 블루 메인 코어
+                ctx.fillStyle = '#0284c7';
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, this.radius, 0, Math.PI * 2);
+                ctx.fill();
+
+                // 피스톨 성운 픽셀 패턴 디테일
+                ctx.fillStyle = '#bae6fd';
+                for (let angle = 0; angle < Math.PI * 2; angle += 0.3) {
+                    const rx = this.x + Math.cos(angle - this.time * 2) * (100 + Math.cos(angle * 5) * 30);
+                    const ry = this.y + Math.sin(angle - this.time * 2) * (100 + Math.sin(angle * 5) * 30);
+                    ctx.fillRect(rx, ry, 10, 10);
+                }
+
+                ctx.fillStyle = '#ffffff';
+                ctx.fillRect(this.x - 120, this.y - 60, 28, 28);
+                ctx.fillRect(this.x - 80, this.y - 100, 32, 20);
+                ctx.fillRect(this.x - 150, this.y + 40, 40, 24);
+
+                ctx.restore();
+            }
+        }
+
+        // 지면 경고 후 아래에서 위로 솟구치는 수직 탄환
+        class GroundLance {
+            constructor(x) {
+                this.x = x;
+                this.warning = 0.85;
+                this.elapsed = 0;
+                this.speed = 20;
+                this.radius = 13;
+                this.active = false;
+                this.done = false;
+            }
+
+            update(dt, target) {
+                this.elapsed += dt;
+                if (!this.active && this.elapsed >= this.warning) this.active = true;
+                if (this.active) {
+                    this.y = canvas.height + 25 - (this.elapsed - this.warning) * this.speed * 60;
+                    if (target && this.y < target.y + target.height && this.y + 80 > target.y) {
+                        if (Math.abs(target.x + target.width / 2 - this.x) < 28) target.takeDamage(18);
+                    }
+                    if (this.y < -100) this.done = true;
+                }
+            }
+
+            draw() {
+                if (!this.active) {
+                    const pulse = Math.floor(Date.now() / 90) % 2 === 0;
+                    ctx.save();
+                    ctx.globalAlpha = pulse ? 0.95 : 0.45;
+                    ctx.strokeStyle = '#fb7185';
+                    ctx.lineWidth = 4;
+                    ctx.beginPath();
+                    ctx.moveTo(this.x - 24, canvas.height - 34);
+                    ctx.lineTo(this.x + 24, canvas.height - 34);
+                    ctx.stroke();
+                    ctx.fillStyle = 'rgba(244, 63, 94, 0.2)';
+                    ctx.fillRect(this.x - 20, canvas.height - 30, 40, 24);
+                    ctx.restore();
+                    return;
+                }
+
+                ctx.save();
+                ctx.fillStyle = '#38bdf8';
+                ctx.shadowColor = '#22d3ee';
+                ctx.shadowBlur = 22;
+                ctx.fillRect(this.x - 12, this.y, 24, 90);
+                ctx.fillStyle = '#e0f2fe';
+                ctx.fillRect(this.x - 4, this.y, 8, 90);
+                ctx.fillStyle = '#ffffff';
+                ctx.fillRect(this.x - 2, this.y + 5, 4, 65);
+                ctx.restore();
+            }
+        }
+
+        // 보스 탄환
+        class BossBullet {
+            constructor(x, y, vx, vy, radius, color, isWave = false, wavePhase = 0, waveAmplitude = 60) {
+                this.x = x;
+                this.y = y;
+                this.vx = vx;
+                this.vy = vy;
+                this.radius = radius;
+                this.color = color;
+                this.isWave = isWave;
+                this.time = 0;
+                this.startY = y;
+                this.wavePhase = wavePhase;
+                this.waveAmplitude = waveAmplitude;
+            }
+
+            update() {
+                this.time += 0.05;
+                this.x += this.vx;
+                if (this.isWave) {
+                    this.y = this.startY + Math.sin(this.time * 3 + this.wavePhase) * this.waveAmplitude;
+                } else {
+                    this.y += this.vy;
+                }
+            }
+
+            draw() {
+                ctx.save();
+                ctx.fillStyle = this.color;
+                ctx.shadowColor = this.color;
+                ctx.shadowBlur = 12;
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, this.radius, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.restore();
+            }
+        }
+
+        // --- 글로벌 인스턴스 ---
+        let player = new Player();
+        let bossSun = new BossSun();
+        let bossPistolStar = new BossPistolStar();
+        let currentBoss = bossSun;
+
+        let playerLasers = [];
+        let bossBullets = [];
+        let solarBlades = [];
+        let areaExplosions = [];
+        let groundLances = [];
+        let lastTime = 0;
+
+        function spawnGroundLances(count, centerX) {
+            const spacing = Math.min(115, canvas.width / Math.max(4, count + 1));
+            for (let i = 0; i < count; i++) {
+                const offset = (i - (count - 1) / 2) * spacing;
+                const x = Math.max(28, Math.min(canvas.width - 28, centerX + offset + (Math.random() - 0.5) * 34));
+                groundLances.push(new GroundLance(x));
+            }
+        }
+
+        // UI 요소
+        const mainMenu = document.getElementById('mainMenu');
+        const gameHUD = document.getElementById('gameHUD');
+        const resultModal = document.getElementById('resultModal');
+        const pauseModal = document.getElementById('pauseModal');
+
+        const stageCard = document.getElementById('stageCard');
+        const stageNumText = document.getElementById('stageNumText');
+        const stageTitleText = document.getElementById('stageTitleText');
+        const stageSubText = document.getElementById('stageSubText');
+        const prevStageBtn = document.getElementById('prevStageBtn');
+        const nextStageBtn = document.getElementById('nextStageBtn');
+
+        const bossNameText = document.getElementById('bossNameText');
+        const bossHpBar = document.getElementById('bossHpBar');
+        const bossHpText = document.getElementById('bossHpText');
+
+        const startBtn = document.getElementById('startBtn');
+        const restartBtn = document.getElementById('restartBtn');
+        const resultMainBtn = document.getElementById('resultMainBtn');
+        const resumeBtn = document.getElementById('resumeBtn');
+        const quitBtn = document.getElementById('quitBtn');
+
+        const playerHpBar = document.getElementById('playerHpBar');
+        const playerHpText = document.getElementById('playerHpText');
+
+        const shootCoolBar = document.getElementById('shootCoolBar');
+        const shootCoolText = document.getElementById('shootCoolText');
+        const dashCoolBar = document.getElementById('dashCoolBar');
+        const dashCoolText = document.getElementById('dashCoolText');
+
+        // 스테이지 셀렉트 관리
+        function updateStageUI() {
+            if (currentStage === 1) {
+                stageNumText.innerText = "STAGE 1 / 2";
+                stageTitleText.innerText = "THE SUN";
+                stageTitleText.className = "pixel-font text-xl md:text-2xl font-bold text-amber-400 mb-1 glow-text-red";
+                stageSubText.innerText = "HELIOS CORE (태양 코어)";
+                stageCard.className = "p-4 bg-slate-900/90 border-2 border-orange-500/60 rounded-xl min-w-[280px] shadow-2xl backdrop-blur transition-all duration-300";
+                startBtn.className = "btn-neon px-10 py-4 rounded-full text-white font-black text-xl md:text-2xl tracking-wider cursor-pointer transform transition flex items-center gap-3";
+            } else if (currentStage === 2) {
+                stageNumText.innerText = "STAGE 2 / 2";
+                stageTitleText.innerText = "PISTOL STAR";
+                stageTitleText.className = "pixel-font text-xl md:text-2xl font-bold text-cyan-400 mb-1 glow-text-cyan";
+                stageSubText.innerText = "BLUE HYPERGIANT (피스톨 스타)";
+                stageCard.className = "p-4 bg-slate-900/90 border-2 border-cyan-500/60 rounded-xl min-w-[280px] shadow-2xl backdrop-blur transition-all duration-300";
+                startBtn.className = "btn-blue px-10 py-4 rounded-full text-white font-black text-xl md:text-2xl tracking-wider cursor-pointer transform transition flex items-center gap-3";
+            }
+        }
+
+        prevStageBtn.addEventListener('click', () => {
+            currentStage = currentStage > 1 ? currentStage - 1 : totalStages;
+            updateStageUI();
+            playSound(400, 'sine', 0.1);
+        });
+
+        nextStageBtn.addEventListener('click', () => {
+            currentStage = currentStage < totalStages ? currentStage + 1 : 1;
+            updateStageUI();
+            playSound(450, 'sine', 0.1);
+        });
+
+        startBtn.addEventListener('click', startGame);
+        restartBtn.addEventListener('click', startGame);
+        resultMainBtn.addEventListener('click', returnToMainMenu);
+        resumeBtn.addEventListener('click', resumeGame);
+        quitBtn.addEventListener('click', returnToMainMenu);
+
+        function startGame() {
+            initAudio();
+            gameState = 'PLAYING';
+            
+            player.reset();
+            
+            if (currentStage === 1) {
+                currentBoss = bossSun;
+                bossNameText.innerText = "BOSS: HELIOS CORE (태양)";
+                bossHpBar.className = "bg-gradient-to-r from-red-600 via-orange-500 to-amber-400 h-full w-full transition-all duration-100";
+            } else {
+                currentBoss = bossPistolStar;
+                bossNameText.innerText = "BOSS: PISTOL STAR (피스톨 스타)";
+                bossHpBar.className = "bg-gradient-to-r from-blue-700 via-cyan-500 to-sky-300 h-full w-full transition-all duration-100";
+            }
+
+            currentBoss.reset();
+            playerLasers = [];
+            bossBullets = [];
+            solarBlades = [];
+            areaExplosions = [];
+            groundLances = [];
+
+            mainMenu.classList.add('hidden');
+            resultModal.classList.add('hidden');
+            pauseModal.classList.add('hidden');
+            gameHUD.classList.remove('hidden');
+
+            lastTime = performance.now();
+        }
+
+        function pauseGame() {
+            gameState = 'PAUSED';
+            pauseModal.classList.remove('hidden');
+        }
+
+        function resumeGame() {
+            gameState = 'PLAYING';
+            pauseModal.classList.add('hidden');
+            lastTime = performance.now();
+        }
+
+        function returnToMainMenu() {
+            gameState = 'MENU';
+            pauseModal.classList.add('hidden');
+            resultModal.classList.add('hidden');
+            gameHUD.classList.add('hidden');
+            mainMenu.classList.remove('hidden');
+        }
+
+        function endGame(isVictory) {
+            gameState = isVictory ? 'VICTORY' : 'GAMEOVER';
+            gameHUD.classList.add('hidden');
+            resultModal.classList.remove('hidden');
+
+            const title = document.getElementById('resultTitle');
+            const desc = document.getElementById('resultDesc');
+
+            if (isVictory) {
+                title.innerText = "STAGE CLEAR!";
+                title.className = "pixel-font text-3xl font-bold mb-4 text-cyan-400 glow-text-cyan";
+                desc.innerText = currentStage === 1 ? "태양 보스를 성공적으로 처치하셨습니다!" : "피스톨 스타를 격파하고 우주의 평화를 지켰습니다!";
+                playSound(880, 'sine', 0.4);
+            } else {
+                title.innerText = "GAME OVER";
+                title.className = "pixel-font text-3xl font-bold mb-4 text-red-500 glow-text-red";
+                desc.innerText = "보스의 강력한 탄막 공격에 아쉽게 패배했습니다...";
+                playSound(120, 'sawtooth', 0.5);
+            }
+        }
+
+        function checkCircleRectCollision(circle, rect) {
+            const distX = Math.abs(circle.x - rect.x - rect.width / 2);
+            const distY = Math.abs(circle.y - rect.y - rect.height / 2);
+
+            if (distX > (rect.width / 2 + circle.radius)) return false;
+            if (distY > (rect.height / 2 + circle.radius)) return false;
+
+            if (distX <= (rect.width / 2)) return true;
+            if (distY <= (rect.height / 2)) return true;
+
+            const dx = distX - rect.width / 2;
+            const dy = distY - rect.height / 2;
+            return (dx * dx + dy * dy <= (circle.radius * circle.radius));
+        }
+
+        function checkLaserBossCollision(laser, boss) {
+            const verticalHit = Math.abs(boss.y - laser.y) <= boss.radius + laser.height / 2;
+            if (!verticalHit) return false;
+
+            const bossLeft = boss.x - boss.radius;
+            const bossRight = boss.x + boss.radius;
+            const beamLeft = laser.dir === 1 ? laser.x : 0;
+            const beamRight = laser.dir === 1 ? canvas.width : laser.x;
+            return beamRight >= bossLeft && beamLeft <= bossRight;
+        }
+
+        // --- 메인 게임 루프 ---
+        function gameLoop(timestamp) {
+            const dt = Math.min((timestamp - lastTime) / 1000, 0.1);
+            lastTime = timestamp;
+
+            if (gameState === 'PLAYING') {
+                scrollOffset += 180 * dt;
+
+                player.update(dt);
+                currentBoss.update(dt, player);
+
+                // 레이저 사격 처리
+                for (let i = playerLasers.length - 1; i >= 0; i--) {
+                    const laser = playerLasers[i];
+                    laser.update(dt);
+
+                    if (!laser.hitDone && checkLaserBossCollision(laser, currentBoss)) {
+                        currentBoss.takeDamage(120);
+                        laser.hitDone = true;
+                    }
+
+                    if (laser.life <= 0) playerLasers.splice(i, 1);
+                }
+
+                // 참격 업데이트 & 플레이어 충돌
+                for (let i = solarBlades.length - 1; i >= 0; i--) {
+                    const blade = solarBlades[i];
+                    blade.update();
+
+                    const bRect = { x: blade.x - blade.width / 2, y: blade.y - blade.height / 2, width: blade.width, height: blade.height };
+                    if (player.x < bRect.x + bRect.width && player.x + player.width > bRect.x &&
+                        player.y < bRect.y + bRect.height && player.y + player.height > bRect.y) {
+                        player.takeDamage(15);
+                        solarBlades.splice(i, 1);
+                        continue;
+                    }
+
+                    if (blade.x < -100 || blade.x > canvas.width + 100 || blade.y < -100 || blade.y > canvas.height + 100) {
+                        solarBlades.splice(i, 1);
+                    }
+                }
+
+                // 바닥 경고 후 솟구치는 수직 탄환
+                for (let i = groundLances.length - 1; i >= 0; i--) {
+                    const lance = groundLances[i];
+                    lance.update(dt, player);
+                    if (lance.done) groundLances.splice(i, 1);
+                }
+
+                // 공간 지정 폭발 업데이트
+                for (let i = areaExplosions.length - 1; i >= 0; i--) {
+                    const exp = areaExplosions[i];
+                    exp.update(dt, player);
+                    if (exp.exploded && exp.timer >= exp.maxWarningTime + exp.explodeDuration) {
+                        areaExplosions.splice(i, 1);
+                    }
+                }
+
+                // 일반 탄환 충돌
+                for (let i = bossBullets.length - 1; i >= 0; i--) {
+                    const b = bossBullets[i];
+                    b.update();
+
+                    if (checkCircleRectCollision(b, player)) {
+                        player.takeDamage(10);
+                        bossBullets.splice(i, 1);
+                        continue;
+                    }
+
+                    if (b.x < -40 || b.x > canvas.width + 40 || b.y < -40 || b.y > canvas.height + 40) {
+                        bossBullets.splice(i, 1);
+                    }
+                }
+
+                // 보스 본체 충돌
+                if (checkCircleRectCollision(currentBoss, player)) {
+                    player.takeDamage(20);
+                }
+            }
+
+            // 렌더링 파트
+            ctx.fillStyle = currentStage === 1 ? '#05050f' : '#030712';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            // 1. 우주 배경 별 (패럴랙스)
+            ctx.fillStyle = currentStage === 1 ? 'rgba(255, 255, 255, 0.7)' : 'rgba(56, 189, 248, 0.8)';
+            for (let i = 0; i < 40; i++) {
+                const starX = (i * 50 - scrollOffset * 0.3) % canvas.width;
+                const finalX = starX < 0 ? canvas.width + starX : starX;
+                const starY = (i * 37) % (canvas.height - 120);
+                ctx.fillRect(finalX, starY, (i % 3) + 1, (i % 3) + 1);
+            }
+
+            // 2. 하단 지구 대기권 배경 (Earth Horizon)
+            const earthY = canvas.height - 70;
+            const earthGradient = ctx.createLinearGradient(0, earthY - 40, 0, canvas.height);
+            if (currentStage === 1) {
+                earthGradient.addColorStop(0, 'rgba(5, 217, 232, 0)');
+                earthGradient.addColorStop(0.3, 'rgba(5, 217, 232, 0.4)');
+                earthGradient.addColorStop(0.6, '#00ffff');
+                earthGradient.addColorStop(1.0, '#ffffff');
+            } else {
+                earthGradient.addColorStop(0, 'rgba(14, 165, 233, 0)');
+                earthGradient.addColorStop(0.3, 'rgba(14, 165, 233, 0.4)');
+                earthGradient.addColorStop(0.6, '#38bdf8');
+                earthGradient.addColorStop(1.0, '#e0f2fe');
+            }
+
+            ctx.fillStyle = earthGradient;
+            ctx.fillRect(0, earthY - 40, canvas.width, canvas.height - (earthY - 40));
+
+            // 지구 대기 구름 스캔라인 픽셀 디테일
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.5)';
+            for (let i = 0; i < canvas.width; i += 16) {
+                const cloudOffset = Math.sin((i + scrollOffset) * 0.02) * 8;
+                ctx.fillRect(i, earthY + 15 + cloudOffset, 12, 4);
+            }
+
+            if (gameState === 'PLAYING' || gameState === 'PAUSED') {
+                currentBoss.draw();
+                bossBullets.forEach(b => b.draw());
+                solarBlades.forEach(sb => sb.draw());
+                areaExplosions.forEach(exp => exp.draw());
+                groundLances.forEach(lance => lance.draw());
+
+                player.draw();
+                playerLasers.forEach(l => l.draw());
+
+                // 다층 픽셀 플랫폼 랜더링
+                platformManager.draw();
+
+                // HUD 업데이트
+                playerHpBar.style.width = `${(player.hp / player.maxHp) * 100}%`;
+                playerHpText.innerText = `${Math.ceil(player.hp)} / ${player.maxHp}`;
+                bossHpBar.style.width = `${(currentBoss.hp / currentBoss.maxHp) * 100}%`;
+                bossHpText.innerText = `${Math.ceil(currentBoss.hp)} / ${currentBoss.maxHp}`;
+
+                const shootPct = Math.max(0, 100 - (player.shootCooldown / player.shootCooldownMax) * 100);
+                shootCoolBar.style.width = `${shootPct}%`;
+                shootCoolText.innerText = player.shootCooldown <= 0 ? 'READY' : `${player.shootCooldown.toFixed(1)}s`;
+
+                const dashPct = Math.max(0, 100 - (player.dashCooldown / player.dashCooldownMax) * 100);
+                dashCoolBar.style.width = `${dashPct}%`;
+                dashCoolText.innerText = player.dashCooldown <= 0 ? 'READY' : `${player.dashCooldown.toFixed(1)}s`;
+
+            } else if (gameState === 'MENU') {
+                // 시작 화면에서는 보스를 그리지 않음
+            }
+
+            requestAnimationFrame(gameLoop);
+        }
+
+        window.onload = function() {
+            updateStageUI();
+            requestAnimationFrame(gameLoop);
+        };
+    </script>
+</body>
+</html>
